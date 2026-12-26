@@ -1,5 +1,6 @@
 # Game & Watch: MANHOLE — Python / tkinter 復刻版 · Remake
 
+[![Play in browser](https://img.shields.io/badge/%E2%96%B6%20play-browser-2ea44f.svg)](https://fifaba.github.io/game-and-watch-manhole/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 [![Python 3](https://img.shields.io/badge/python-3.x-3776AB.svg)](https://www.python.org/)
 [![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](#%E5%9F%B7%E8%A1%8C--run-it)
