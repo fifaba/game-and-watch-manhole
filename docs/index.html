@@ -389,18 +389,18 @@ function drawCasing() {
     circle(bx, by, 24, p === active ? C.btnRedOn : C.btnRed, "#7A1815", 2);
   }
   for (const f of FUNC) {
-    text(f.label, f.x, f.y0 = 395, FONT(9), C.ink);
-    circle(f.x, 415, 18, C.btnSilver, "#59564D", 2);
+    text(f.label, f.x, 394, FONT(9), C.ink);
+    circle(f.x, 412, 11, C.btnSilver, "#59564D", 2);
   }
-  text("軌跡 ← → ↑ ↓　｜　直達 Ins Del PgUp PgDn　｜　紅鍵：直接定位　｜　SPACE 暫停",
-       SHELL_W / 2, SHELL_H - 32, FONT(9), "#4E493E");
+  text("軌跡 ← → ↑ ↓　｜　直達 Ins Del PgUp PgDn　｜　紅鍵：定位　｜　SPACE 暫停",
+       SHELL_W / 2, SHELL_H - 34, FONT(9), "#4E493E");
 }
 
 function drawHUD() {
-  text(`GAME ${game.mode} LV ${game.level}`, 18, OX * 0 + 10, MONO(14), C.ink, "left");
-  text(String(game.score).padStart(4, "0"), LCD_W / 2, 28, MONO(24), C.ink);
-  text(`HI ${String(Math.max(hi, game.score)).padStart(4, "0")}`, LCD_W / 2, 46, MONO(9), C.ghost);
-  text("MISS", LCD_W - 22, 46, FONT(9), C.ink, "right");
+  text(`GAME ${game.mode} LV ${game.level}`, 14, 24, MONO(14), C.ink, "left");
+  text(String(game.score).padStart(4, "0"), LCD_W / 2, 30, MONO(24), C.ink);
+  text(`HI ${String(Math.max(hi, game.score)).padStart(4, "0")}`, LCD_W / 2, 48, MONO(9), C.ghost);
+  text("MISS", LCD_W - 22, 48, FONT(9), C.ink, "right");
   for (let i = 0; i < game.maxMisses; i++) {
     const mx = LCD_W - 95 + i * 28, my = 22, lit = i < game.misses;
     const col = lit ? C.ink : C.ghost;
@@ -520,7 +520,7 @@ canvas.addEventListener("pointerdown", e => {
     if ((x - bx) ** 2 + (y - by) ** 2 <= 38 ** 2) { pressPlank(p); return; }
   }
   for (const f of FUNC) {
-    if ((x - f.x) ** 2 + (y - 415) ** 2 <= 26 ** 2) { f.act(); return; }
+    if ((x - f.x) ** 2 + (y - 412) ** 2 <= 24 ** 2) { f.act(); return; }
   }
 }, { passive: false });
 
