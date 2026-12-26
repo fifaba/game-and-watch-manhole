@@ -1,5 +1,9 @@
 # Game & Watch: MANHOLE — Python / tkinter 復刻版 · Remake
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+[![Python 3](https://img.shields.io/badge/python-3.x-3776AB.svg)](https://www.python.org/)
+[![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](#%E5%9F%B7%E8%A1%8C--run-it)
+
 > 用 Python 內建 `tkinter` 與標準庫合成音效，重製 1981 年任天堂 Game & Watch《MANHOLE》的「火柴人過兩座小橋」。
 > A remake of Nintendo's 1981 Game & Watch *MANHOLE* — stick figures crossing two bridges — built with nothing but Python's built-in `tkinter` and standard-library audio synthesis.
 
@@ -69,6 +73,7 @@ python manhole.py          # Windows: py manhole.py
 ├── tests/
 │   └── test_logic.py     # 無畫面邏輯測試（3 項）· Headless logic tests
 ├── versions/             # v7–v10 原始快照 · Original snapshots
+├── LICENSE               # MIT 授權 · MIT licence
 └── README.md
 ```
 
@@ -112,6 +117,6 @@ python manhole.py          # Windows: py manhole.py
 
 ## 致敬與授權 · Credits & license
 
-**中文**　《MANHOLE》(1981) 與 Game & Watch 為任天堂（Nintendo）之商標與作品，本專案是非商業的學習／致敬實作，與任天堂無任何關聯。程式碼授權條款尚未指定；若你要公開發布，建議補上 MIT 或 Apache-2.0。
+**中文**　《MANHOLE》(1981) 與 Game & Watch 為任天堂（Nintendo）之商標與作品，本專案是非商業的學習／致敬實作，與任天堂無任何關聯。**程式碼以 [MIT License](LICENSE) 釋出**，可自由使用、修改、再散布；但授權僅涵蓋本倉庫的原始碼，不含任天堂的名稱、美術與商標——商業使用前請先更名換皮。
 
-> **English**　*MANHOLE* (1981) and Game & Watch are Nintendo trademarks and works. This is a non-commercial study/fan tribute with no affiliation to Nintendo. No license has been chosen for the code yet — add MIT or Apache-2.0 before publishing widely.
+> **English**　*MANHOLE* (1981) and Game & Watch are Nintendo trademarks and works. This is a non-commercial study/fan tribute with no affiliation to Nintendo. **The code is released under the [MIT License](LICENSE)** — free to use, modify and redistribute; the licence covers this repository's source code only, not Nintendo's names, artwork or trademarks. Re-skin and rename before any commercial use.

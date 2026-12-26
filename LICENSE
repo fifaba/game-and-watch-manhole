@@ -1,0 +1,35 @@
+MIT License
+
+Copyright (c) 2026 fifaba
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Note on the original game / 關於原作
+
+This repository is a non-commercial study and fan tribute. "MANHOLE" (1981) and
+"Game & Watch" are works and trademarks of Nintendo. The MIT licence above
+covers the source code in this repository only; it does not grant any rights to
+Nintendo's names, artwork, or trademarks. Remove or rename any Nintendo-derived
+names before using this code commercially.
+
+本倉庫為非商業的學習與致敬實作。「MANHOLE」(1981) 與「Game & Watch」為任天堂
+的作品與商標。上述 MIT 授權僅涵蓋本倉庫的原始碼，不包含任天堂的名稱、美術或商標。
+若要將本程式用於商業用途，請先移除或改寫所有源自任天堂的命名。
