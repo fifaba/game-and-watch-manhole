@@ -11,6 +11,12 @@
 
 > **English**　A single-file Python game. On a grey-green LCD-style screen sit two bridges, each with a left and a right gap. You control one manhole cover that can cover exactly one gap at a time. Stick figures walk onto the bridges from four directions; cover the gap before they step into it to score, or they fall — three misses and the game ends. The casing, LCD palette, buttons and beeps all mimic the 1981 handheld.
 
+## 畫面 · Screenshot
+
+![Game & Watch MANHOLE remake running on Windows](docs/screenshot.png)
+
+> 實際執行 `python manhole.py` 的畫面（Windows 11、Python 3、`GAME A` 模式，分數 0002、已失誤 1 次）。橋板正蓋著下橋左缺口，上橋右段有一名火柴人。· Real capture of `python manhole.py` on Windows 11 — `GAME A`, score 0002, one miss; the plank covers the lower-left gap while a walker crosses the upper-right segment.
+
 ## 玩法 · How it plays
 
 **中文**　每組火柴人 1～3 人隨機，從上橋或下橋的左端或右端出發（共四種走法）。火柴人踩到缺口前，缺口必須已被橋板蓋住；同一時刻缺口旁最多只會有一名火柴人，相鄰兩人抵達缺口的間隔依難度控制在 0.2～1.0 秒，因此「永遠來得及救」，輸在判斷而不是手速。每救到一個人得 1 分，每 10 分升一級；`GAME B` 模式起始難度直接 +2 級。
