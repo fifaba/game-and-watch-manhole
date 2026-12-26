@@ -9,6 +9,20 @@
 
 ---
 
+## ▶ 立即玩 · Play now
+
+| 方式 · How | 連結 · Link | 需要 · Needs |
+| :--- | :--- | :--- |
+| **瀏覽器版（推薦，手機可玩）**<br>*Browser build (recommended, mobile OK)* | **[fifaba.github.io/game-and-watch-manhole](https://fifaba.github.io/game-and-watch-manhole/)** | 什麼都不用裝 · nothing to install |
+| Windows 執行檔 · Windows `.exe` | [Releases](https://github.com/fifaba/game-and-watch-manhole/releases/latest) · 下載 `manhole.exe` 雙擊 | Windows 10/11 |
+| 跑原始碼 · From source | `py manhole.py` | Python 3 |
+
+![Gameplay](docs/demo.gif)
+
+<sub>15 秒實際遊戲錄影（GAME A、LV 3、25 分）· 15-second capture of real gameplay.</sub>
+
+---
+
 ## 這是什麼 · What this is
 
 **中文**　這是一個單檔 Python 小遊戲：螢幕上（灰綠 LCD 樣式）有上下兩座橋，每座橋各有左右兩個缺口；玩家手上只有一塊橋板（manhole cover），一次只能蓋住一個缺口。火柴人從四個方向走上橋，在踩到缺口前把橋板蓋上去就得分，蓋不到就掉下去，累積三次失誤即遊戲結束。整個畫面、字型、按鍵與音效都在模仿 1981 年掌機的質感。
@@ -20,6 +34,16 @@
 ![Game & Watch MANHOLE remake running on Windows](docs/screenshot.png)
 
 > 實際執行 `python manhole.py` 的畫面（Windows 11、Python 3、`GAME A` 模式，分數 0002、已失誤 1 次）。橋板正蓋著下橋左缺口，上橋右段有一名火柴人。· Real capture of `python manhole.py` on Windows 11 — `GAME A`, score 0002, one miss; the plank covers the lower-left gap while a walker crosses the upper-right segment.
+
+## 三個版本 · Three builds
+
+| 版本 · Build | 檔案 · File | 說明 · Notes |
+| :--- | :--- | :--- |
+| 桌面版 · Desktop | `manhole.py` | 參考實作，`tkinter` + `winsound`，含 5 種合成音效。· The reference implementation. |
+| 網頁版 · Web | [`docs/index.html`](docs/index.html) | 單檔 HTML5 Canvas，**邏輯與 Python 版一一對應**（同一組座標、45 ms/tick、相同難度公式），只重寫渲染層；WebAudio 方波音效、觸控、`localStorage` 存高分。· Single-file Canvas port: same coordinates, same 45 ms tick, same difficulty formulas — only the renderer is new. |
+| Windows `.exe` | `manhole.exe`（Releases） | PyInstaller 打包的單檔視窗程式，給沒有 Python 的人。· One-file windowed build for people without Python. |
+
+網頁版額外支援：手機點四個紅鍵過橋、`M` 靜音、刷新後仍保留最高分。· The web build also supports touch (tap the four red keys), `M` to mute, and keeps the high score across reloads.
 
 ## 玩法 · How it plays
 
@@ -68,8 +92,13 @@ python manhole.py          # Windows: py manhole.py
 .
 ├── manhole.py            # 最終版遊戲（= 原 fireboy10.py）· Final game (formerly fireboy10.py)
 ├── docs/
+│   ├── index.html        # 網頁版（GitHub Pages 首頁）· Web build, served by Pages
+│   ├── demo.gif          # 15 秒遊戲錄影 · 15-second gameplay GIF
+│   ├── screenshot.png    # 桌面版截圖 · Desktop screenshot
 │   ├── GAME_DESIGN.md    # 系統拆解：座標、狀態機、難度曲線 · System breakdown
 │   └── CHANGELOG.md      # 版本沿革 v7 → v10 · Version history
+├── tools/
+│   └── capture_gif.py    # 自動遊玩 + 錄製 demo.gif · Auto-play & record the GIF
 ├── tests/
 │   └── test_logic.py     # 無畫面邏輯測試（3 項）· Headless logic tests
 ├── versions/             # v7–v10 原始快照 · Original snapshots

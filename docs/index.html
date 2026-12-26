@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Game &amp; Watch: MANHOLE — 網頁版 · Web Edition</title>
+<meta name="description" content="1981 年任天堂 Game &amp; Watch《MANHOLE》的網頁復刻版：火柴人過兩座小橋。純 HTML5 Canvas，免安裝，手機可玩。A browser remake of the 1981 Game &amp; Watch LCD game.">
+<meta property="og:title" content="Game &amp; Watch: MANHOLE — 網頁版">
+<meta property="og:description" content="火柴人過兩座小橋 · 免安裝，點開即玩 · A browser remake of the 1981 LCD classic">
+<meta property="og:image" content="https://fifaba.github.io/game-and-watch-manhole/screenshot.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%239FA88F'/><rect x='6' y='14' width='20' height='4' fill='%231D2219'/><circle cx='16' cy='9' r='3' fill='%231D2219'/></svg>">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: #17140F;
+    font-family: -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; padding: 12px; overflow: hidden;
+    background-image: radial-gradient(120% 90% at 50% 0%, #2B2623 0%, #17140F 70%);
+  }
+  #screen { display: block; border-radius: 10px; box-shadow: 0 18px 46px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.05); touch-action: manipulation; cursor: pointer; }
+  #bar { display: flex; gap: 8px; align-items: center; wrap: wrap; font-size: 12px; color: #8C8578; letter-spacing: .02em; }
+  #bar a { color: #B9B1A2; text-decoration: none; border-bottom: 1px dotted #5A5344; }
+  #bar button {
+    font: inherit; color: #C9C1B2; background: #2E2A25; border: 1px solid #4A443B;
+    border-radius: 999px; padding: 4px 10px; cursor: pointer;
+  }
+  #bar button:active { background: #3A352E; }
+  @media (max-width: 560px) { #bar { font-size: 11px; } }
+</style>
+</head>
+<body>
+<canvas id="screen" width="820" height="470" aria-label="Game & Watch MANHOLE 遊戲畫面"></canvas>
+<div id="bar">
+  <span id="hint">點四個紅鍵過橋 · Tap the red keys</span>
+  <button id="snd" type="button">🔊 音效 Sound</button>
+  <a href="https://github.com/fifaba/game-and-watch-manhole" target="_blank" rel="noopener">GitHub</a>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Game & Watch: MANHOLE — HTML5 port of manhole.py (Python/tkinter)
+   邏輯與 Python 版一一對應：4 缺口橋板、軌跡移動、每 10 分升級、
+   3 次失誤結束、45ms/tick。Only the rendering layer is new.
+   ============================================================ */
+
+const LCD_W = 520, LCD_H = 290;
+const SHELL_W = 820, SHELL_H = 470;
+const OX = (SHELL_W - LCD_W) / 2;   // 150
+const OY = 65;
+
+const UPPER_Y = 122, LOWER_Y = 228;
+const GAP_LEFT = [145, 205], GAP_RIGHT = [315, 375];
+const GAP_NEAR = 18;
+
+const C = {
+  casingOuter: "#4A2C1D", casingFace: "#E6DEC8", bezel: "#C7BEA4",
+  lcdBg: "#9FA88F", ghost: "#8E977F", ink: "#1D2219",
+  btnRed: "#C82824", btnRedOn: "#E6453F", btnSilver: "#A8A598"
+};
+
+const POS = { UL: "UL", LL: "LL", UR: "UR", LR: "LR" };
+const GAP_COORDS = {
+  UL: [GAP_LEFT[0], UPPER_Y, GAP_LEFT[1]],
+  LL: [GAP_LEFT[0], LOWER_Y, GAP_LEFT[1]],
+  UR: [GAP_RIGHT[0], UPPER_Y, GAP_RIGHT[1]],
+  LR: [GAP_RIGHT[0], LOWER_Y, GAP_RIGHT[1]]
+};
+const WALK_SPECS = [[0, 24, 1], [0, LCD_W - 24, -1], [1, LCD_W - 24, -1], [1, 24, 1]];
+
+const TRAJECTORY = {
+  Left:  { UR: "UL", LR: "LL", UL: "UL", LL: "LL" },
+  Right: { UL: "UR", LL: "LR", UR: "UR", LR: "LR" },
+  Up:    { LL: "UL", LR: "UR", UL: "UL", UR: "UR" },
+  Down:  { UL: "LL", UR: "LR", LL: "LL", LR: "LR" }
+};
+const DIRECT = { Insert: "UL", Delete: "LL", PageUp: "UR", PageDown: "LR" };
+
+const FRAME_MS = 45;                 // 同 Python：45ms / tick（22.2 tick/s）
+const TICKS_PER_SEC = 1000 / FRAME_MS;
+
+const gapCenter = p => { const g = GAP_COORDS[p]; return [(g[0] + g[2]) / 2, g[1]]; };
+
+/* ─── 音效（WebAudio 方波合成，對應 SoundEngine 的 5 種音） ───────────── */
+const SFX = {
+  1: [[520, .025, .14]],
+  2: [[880, .045, .24], [1174, .06, .24]],
+  3: [[340, .08, .28], [220, .14, .28]],
+  4: [[659, .08, .25], [880, .08, .25], [1318, .18, .28]],
+  5: [[440, .11, .26], [330, .11, .26], [220, .24, .28]]
+};
+const Sound = {
+  ctx: null, on: true, lastStep: 0,
+  init() { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } },
+  resume() { if (this.ctx && this.ctx.state === "suspended") this.ctx.resume(); },
+  play(id) {
+    if (!this.on || !this.ctx) return;
+    if (id === 1) { const now = performance.now(); if (now - this.lastStep < 90) return; this.lastStep = now; }
+    let t = this.ctx.currentTime;
+    for (const [freq, dur, vol] of (SFX[id] || [])) {
+      const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+      osc.type = "square"; osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + Math.min(0.012, dur * 0.15));
+      g.gain.setValueAtTime(vol, t + dur * 0.8);
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g).connect(this.ctx.destination);
+      osc.start(t); osc.stop(t + dur + 0.01);
+      t += dur;
+    }
+  }
+};
+
+/* ─── 純邏輯核心（與 manhole.py 的 ManholeGameLogic 對應） ────────────── */
+class Game {
+  constructor(mode = "A") { this.reset(mode); }
+
+  reset(mode) {
+    if (mode) this.mode = mode;
+    this.plankPos = "UL"; this.targetPos = "UL";
+    const [cx, cy] = gapCenter("UL");
+    this.plankX = cx; this.plankY = cy;
+    this.trajStart = [cx, cy]; this.trajEnd = [cx, cy];
+    this.animTotal = 0; this.animRemain = 0;
+    this.walkers = []; this.queue = []; this.releaseCooldown = 0;
+    this.score = 0; this.misses = 0; this.maxMisses = 3;
+    this.level = 1; this.over = false; this.paused = false;
+    this.tick = 0; this.spawnCooldown = 6; this.freeze = 0; this.flash = 0;
+  }
+
+  setPlank(pos) {
+    if (this.over || this.paused || !GAP_COORDS[pos]) return;
+    this.plankPos = pos; this.targetPos = pos;
+    const [cx, cy] = gapCenter(pos);
+    this.plankX = cx; this.plankY = cy;
+    this.trajStart = [cx, cy]; this.trajEnd = [cx, cy];
+    this.animTotal = 0; this.animRemain = 0;
+  }
+
+  movePlank(dir) {
+    if (this.over || this.paused) return this.targetPos;
+    const map = TRAJECTORY[dir];
+    if (!map) return this.targetPos;
+    const base = this.targetPos;
+    const next = map[base] || base;
+    this.trajStart = [this.plankX, this.plankY];
+    this.trajEnd = gapCenter(next);
+    this.targetPos = next;
+    this.animTotal = 4; this.animRemain = 4;
+    return next;
+  }
+
+  updatePlank() {
+    if (this.animRemain > 0 && this.animTotal > 0) {
+      this.animRemain--;
+      const p = 1 - this.animRemain / this.animTotal;
+      const [sx, sy] = this.trajStart, [ex, ey] = this.trajEnd;
+      this.plankX = sx + (ex - sx) * p;
+      this.plankY = sy + (ey - sy) * p;
+      if (this.animRemain === 0) this.plankPos = this.targetPos;
+    } else {
+      const [cx, cy] = gapCenter(this.targetPos);
+      this.plankX = cx; this.plankY = cy; this.plankPos = this.targetPos;
+    }
+  }
+
+  activePos() {
+    let best = this.plankPos, bestD = Infinity;
+    for (const p in GAP_COORDS) {
+      const [gx, gy] = gapCenter(p);
+      const d = (this.plankX - gx) ** 2 + (this.plankY - gy) ** 2;
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+  }
+
+  baseLevel() { return this.level + (this.mode === "B" ? 2 : 0); }
+
+  params() {
+    const b = this.baseLevel();
+    return {
+      maxWalkers: Math.min(3 + Math.floor((b - 1) / 2), 7),
+      gapInterval: Math.max(0.2, Math.min(1.0, 1 - (b - 1) * 0.14)),
+      speed: Math.min(3.8 + (b - 1) * 0.38, 7.2)
+    };
+  }
+
+  nearAnyGap(w) {
+    const ln = (GAP_LEFT[0] - GAP_NEAR) <= w.x && w.x <= (GAP_LEFT[1] + GAP_NEAR);
+    const rn = (GAP_RIGHT[0] - GAP_NEAR) <= w.x && w.x <= (GAP_RIGHT[1] + GAP_NEAR);
+    return w.bridge === 0
+      ? (ln && !w.scored[0]) || (rn && !w.scored[1])
+      : (rn && !w.scored[1]) || (ln && !w.scored[0]);
+  }
+
+  futureGapTicks(w, speed) {
+    const out = [];
+    const lc = (GAP_LEFT[0] + GAP_LEFT[1]) / 2, rc = (GAP_RIGHT[0] + GAP_RIGHT[1]) / 2;
+    if (!w.scored[0]) { const d = (lc - w.x) * w.dir; if (d >= -GAP_NEAR) out.push(Math.max(0, d / speed)); }
+    if (!w.scored[1]) { const d = (rc - w.x) * w.dir; if (d >= -GAP_NEAR) out.push(Math.max(0, d / speed)); }
+    return out;
+  }
+
+  canSpawn(spec, speed, minGapTicks) {
+    const [bridge, startX, dir] = spec;
+    const cand = { bridge, x: startX, y: bridge === 0 ? UPPER_Y : LOWER_Y, dir, scored: [false, false], falling: false };
+    const ct = this.futureGapTicks(cand, speed);
+    for (const o of this.walkers) {
+      if (o.falling) continue;
+      if (o.bridge === cand.bridge && Math.abs(o.x - cand.x) < 68) return false;
+      const ot = this.futureGapTicks(o, speed);
+      for (const a of ct) for (const b of ot) if (Math.abs(a - b) < minGapTicks) return false;
+    }
+    return true;
+  }
+
+  queueGroup() {
+    const size = 1 + Math.floor(Math.random() * 3);   // 1..3
+    const spec = WALK_SPECS[Math.floor(Math.random() * WALK_SPECS.length)];
+    for (let i = 0; i < size; i++) this.queue.push(spec);
+    this.releaseCooldown = 0;
+  }
+
+  tryRelease(speed, gapInterval) {
+    if (!this.queue.length) return false;
+    if (this.releaseCooldown > 0) { this.releaseCooldown--; return false; }
+    if (this.walkers.some(w => !w.falling && this.nearAnyGap(w))) return false;
+    const spec = this.queue[0];
+    if (this.canSpawn(spec, speed, gapInterval * TICKS_PER_SEC)) {
+      this.queue.shift();
+      const [bridge, startX, dir] = spec;
+      this.walkers.push({
+        bridge, x: startX, y: bridge === 0 ? UPPER_Y : LOWER_Y, dir,
+        phase: 0, scored: [false, false], falling: false, vy: 0
+      });
+      this.releaseCooldown = Math.max(3, Math.round(gapInterval * TICKS_PER_SEC * 0.6));
+      return true;
+    }
+    return false;
+  }
+
+  step() {
+    const ev = { step: false, scored: false, missed: false, levelUp: false, over: false };
+    if (this.over || this.paused) return ev;
+
+    this.updatePlank();
+    const active = this.activePos();
+    if (this.flash > 0) this.flash--;
+
+    if (this.freeze > 0) {
+      this.freeze--;
+      for (const w of this.walkers) if (w.falling) { w.vy += 1.8; w.y += w.vy; }
+      if (this.freeze === 0) {
+        this.walkers = this.walkers.filter(w => !w.falling);
+        if (this.misses >= this.maxMisses) { this.over = true; ev.over = true; }
+      }
+      return ev;
+    }
+
+    this.tick++;
+    const { maxWalkers, gapInterval, speed } = this.params();
+    const intervalTicks = Math.max(1, Math.round(gapInterval * TICKS_PER_SEC));
+
+    this.spawnCooldown--;
+    if (!this.queue.length) {
+      if (!this.walkers.length) { this.queueGroup(); this.spawnCooldown = intervalTicks; }
+      else if (this.spawnCooldown <= 0 && this.walkers.length < maxWalkers) { this.queueGroup(); this.spawnCooldown = intervalTicks; }
+    }
+    if (this.queue.length && this.walkers.length < maxWalkers) this.tryRelease(speed, gapInterval);
+
+    let stepped = false;
+    const survivors = [];
+    for (const w of this.walkers) {
+      w.x += w.dir * speed;
+      if (this.tick % 3 === 0) { w.phase = 1 - w.phase; if (!w.falling) stepped = true; }
+
+      const inL = (GAP_LEFT[0] + 10) <= w.x && w.x <= (GAP_LEFT[1] - 10);
+      const inR = (GAP_RIGHT[0] + 10) <= w.x && w.x <= (GAP_RIGHT[1] - 10);
+
+      let fell = false;
+      if (w.bridge === 0) {
+        if (inL && !w.scored[0]) {
+          if (active === "UL") { w.scored = [true, w.scored[1]]; this.addScore(ev); }
+          else fell = true;
+        } else if (inR && !w.scored[1]) {
+          if (active === "UR") { w.scored = [w.scored[0], true]; this.addScore(ev); }
+          else fell = true;
+        }
+      } else {
+        if (inR && !w.scored[1]) {
+          if (active === "LR") { w.scored = [w.scored[0], true]; this.addScore(ev); }
+          else fell = true;
+        } else if (inL && !w.scored[0]) {
+          if (active === "LL") { w.scored = [true, w.scored[1]]; this.addScore(ev); }
+          else fell = true;
+        }
+      }
+
+      if (fell) {
+        w.falling = true; w.vy = 2.0;
+        this.misses++; this.freeze = 18; ev.missed = true;
+        survivors.push(w); continue;
+      }
+      if (w.x >= 10 && w.x <= LCD_W - 10) survivors.push(w);
+    }
+    ev.step = stepped;
+    this.walkers = survivors;
+    return ev;
+  }
+
+  addScore(ev) {
+    this.score++; this.flash = 4; ev.scored = true;
+    const lv = 1 + Math.floor(this.score / 10);
+    if (lv > this.level) { this.level = lv; ev.levelUp = true; }
+  }
+}
+
+/* ─── 渲染 ─────────────────────────────────────────────────────────── */
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+const game = new Game("A");
+let hi = parseInt(localStorage.getItem("manhole_hi") || "0", 10) || 0;
+let muted = false;
+
+let scale = 1, dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const availW = Math.min(window.innerWidth - 24, 980);
+  const availH = window.innerHeight - 92;
+  scale = Math.max(0.3, Math.min(availW / SHELL_W, availH / SHELL_H, 1.35));
+  const cssW = Math.round(SHELL_W * scale), cssH = Math.round(SHELL_H * scale);
+  canvas.style.width = cssW + "px";
+  canvas.style.height = cssH + "px";
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+}
+
+const FONT = (size, weight = "bold", fam = "Helvetica, Arial, sans-serif") => `${weight} ${size}px ${fam}`;
+const MONO = (size, weight = "bold") => `${weight} ${size}px "Courier New", Courier, monospace`;
+
+function rect(x, y, w, h, fill, stroke, lw) {
+  if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.strokeRect(x + lw / 2, y + lw / 2, w - lw, h - lw); }
+}
+function line(x1, y1, x2, y2, color, lw) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color; ctx.lineWidth = lw || 1; ctx.lineCap = "round"; ctx.stroke();
+}
+function circle(cx, cy, r, fill, stroke, lw) {
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+}
+function text(str, x, y, font, color, align = "center") {
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "alphabetic";
+  const px = parseInt(font.match(/(\d+)px/)[1], 10);
+  String(str).split("\n").forEach((ln, i) => ctx.fillText(ln, x, y + i * px * 1.15));
+}
+
+const BTN_POS = { UL: [78, 225], LL: [78, 325], UR: [SHELL_W - 78, 225], LR: [SHELL_W - 78, 325] };
+const BTN_LABEL = { UL: "↖ [Ins]", LL: "↙ [Del]", UR: "↗ [PgUp]", LR: "↘ [PgDn]" };
+const FUNC = [
+  { label: "GAME A", x: 310, act: () => restart("A") },
+  { label: "GAME B", x: 410, act: () => restart("B") },
+  { label: "PAUSE", x: 510, act: () => togglePause() }
+];
+
+function drawCasing() {
+  rect(10, 10, SHELL_W - 20, SHELL_H - 20, C.casingOuter, "#1F120C", 4);
+  rect(26, 24, SHELL_W - 52, SHELL_H - 48, C.casingFace, "#B5AC92", 3);
+  rect(132, 46, SHELL_W - 264, 330, C.bezel, "#7A735E", 3);
+
+  rect(42, 42, 76, 50, C.casingFace, C.ink, 2);
+  text("GAME", 80, 62, FONT(10), C.ink);
+  text("&", 80, 71, FONT(10), C.ink);
+  text("WATCH", 80, 82, FONT(10), C.ink);
+  text("MANHOLE", SHELL_W - 80, 66, FONT(13), C.ink);
+
+  const active = game.targetPos;
+  for (const p in BTN_POS) {
+    const [bx, by] = BTN_POS[p];
+    text(BTN_LABEL[p], bx, by - 36, FONT(11), C.ink);
+    circle(bx, by + 2, 25, "#5A5344", null, 0);
+    circle(bx, by, 24, p === active ? C.btnRedOn : C.btnRed, "#7A1815", 2);
+  }
+  for (const f of FUNC) {
+    text(f.label, f.x, f.y0 = 395, FONT(9), C.ink);
+    circle(f.x, 415, 18, C.btnSilver, "#59564D", 2);
+  }
+  text("軌跡 ← → ↑ ↓　｜　直達 Ins Del PgUp PgDn　｜　紅鍵：直接定位　｜　SPACE 暫停",
+       SHELL_W / 2, SHELL_H - 32, FONT(9), "#4E493E");
+}
+
+function drawHUD() {
+  text(`GAME ${game.mode} LV ${game.level}`, 18, OX * 0 + 10, MONO(14), C.ink, "left");
+  text(String(game.score).padStart(4, "0"), LCD_W / 2, 28, MONO(24), C.ink);
+  text(`HI ${String(Math.max(hi, game.score)).padStart(4, "0")}`, LCD_W / 2, 46, MONO(9), C.ghost);
+  text("MISS", LCD_W - 22, 46, FONT(9), C.ink, "right");
+  for (let i = 0; i < game.maxMisses; i++) {
+    const mx = LCD_W - 95 + i * 28, my = 22, lit = i < game.misses;
+    const col = lit ? C.ink : C.ghost;
+    circle(mx, my - 4, 5, col, null, 0);
+    line(mx - 7, my + 7, mx + 7, my + 3, col, 2);
+  }
+  if (game.mode === "A") text("GAME A", 70, LCD_H - 10, FONT(9), C.ink);
+  if (game.mode === "B") text("GAME B", LCD_W - 70, LCD_H - 10, FONT(9), C.ink);
+}
+
+function drawBridges() {
+  for (const by of [UPPER_Y, LOWER_Y]) {
+    for (const [x1, x2] of [[0, GAP_LEFT[0]], [GAP_LEFT[1], GAP_RIGHT[0]], [GAP_RIGHT[1], LCD_W]]) {
+      rect(x1, by, x2 - x1, 26, C.ink, null, 0);
+      for (let bx = x1 + 14; bx < x2 - 4; bx += 20) line(bx, by + 1, bx, by + 13, C.lcdBg, 1);
+      for (let bx = x1 + 24; bx < x2 - 4; bx += 20) line(bx, by + 13, bx, by + 25, C.lcdBg, 1);
+      line(x1, by + 13, x2, by + 13, C.lcdBg, 1);
+    }
+  }
+}
+
+function drawPlank() {
+  for (const p in GAP_COORDS) {
+    const [gx1, gy, gx2] = GAP_COORDS[p];
+    rect(gx1 + 2, gy, gx2 - gx1 - 4, 11, p === game.targetPos ? C.ink : C.ghost, null, 0);
+  }
+  const px = game.plankX, py = game.plankY;
+  rect(px - 28, py, 56, 11, C.ink, null, 0);
+  rect(px - 22, py + 11, 44, 5, C.ink, null, 0);
+}
+
+function drawWalker(w) {
+  const x = w.x, y = w.y, d = w.dir, c = C.ink;
+  if (w.falling) {
+    circle(x, y - 22, 6, c, null, 0);
+    line(x, y - 16, x, y - 4, c, 4);
+    line(x - 10, y - 20, x + 10, y - 12, c, 3);
+    line(x, y - 4, x - 8, y + 6, c, 3);
+    line(x, y - 4, x + 8, y + 6, c, 3);
+    return;
+  }
+  circle(x, y - 28, 6, c, null, 0);
+  line(x, y - 31, x + d * 9, y - 31, c, 2);
+  line(x, y - 22, x, y - 10, c, 4);
+  if (w.phase === 0) {
+    line(x - 8, y - 18, x + 8, y - 14, c, 3);
+    line(x, y - 10, x - 8, y, c, 3);
+    line(x, y - 10, x + 8, y, c, 3);
+  } else {
+    line(x - 6, y - 13, x + 7, y - 21, c, 3);
+    line(x, y - 10, x - 3, y, c, 3);
+    line(x, y - 10, x + 4, y - 2, c, 3);
+  }
+}
+
+function drawOverlay() {
+  if (game.over) {
+    rect(115, 95, 290, 100, C.lcdBg, C.ink, 3);
+    text("GAME OVER", LCD_W / 2, 132, FONT(15), C.ink);
+    text(`得分 Score ${game.score}　LV ${game.level}`, LCD_W / 2, 158, FONT(11), C.ink);
+    text("點畫面或按 SPACE 重玩 · Tap to replay", LCD_W / 2, 181, FONT(10), C.ink);
+  } else if (game.paused) {
+    rect(155, 115, 210, 60, C.lcdBg, C.ink, 2);
+    text("PAUSED", LCD_W / 2, 140, FONT(14), C.ink);
+    text("按 SPACE 繼續 · Tap to resume", LCD_W / 2, 162, FONT(10), C.ink);
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, SHELL_W, SHELL_H);
+  drawCasing();
+  ctx.save();
+  ctx.translate(OX, OY);
+  rect(0, 0, LCD_W, LCD_H, C.lcdBg, null, 0);
+  rect(0, 0, LCD_W, LCD_H, null, "#3B3A32", 6);
+  drawHUD();
+  drawBridges();
+  drawPlank();
+  for (const w of game.walkers) drawWalker(w);
+  drawOverlay();
+  ctx.restore();
+}
+
+/* ─── 互動 ─────────────────────────────────────────────────────────── */
+function pressPlank(pos) {
+  Sound.init(); Sound.resume();
+  game.setPlank(pos);
+  draw();
+}
+function restart(mode) {
+  Sound.init(); Sound.resume();
+  game.reset(mode);
+  draw();
+}
+function togglePause() {
+  Sound.init(); Sound.resume();
+  if (!game.over) game.paused = !game.paused;
+  draw();
+}
+function toggleSound() {
+  muted = !muted; Sound.on = !muted;
+  document.getElementById("snd").textContent = muted ? "🔇 靜音 Muted" : "🔊 音效 Sound";
+}
+
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  Sound.init(); Sound.resume();
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) / (r.width / SHELL_W);
+  const y = (e.clientY - r.top) / (r.height / SHELL_H);
+
+  if (game.over) { restart(game.mode); return; }
+  if (game.paused) { togglePause(); return; }
+
+  for (const p in BTN_POS) {
+    const [bx, by] = BTN_POS[p];
+    if ((x - bx) ** 2 + (y - by) ** 2 <= 38 ** 2) { pressPlank(p); return; }
+  }
+  for (const f of FUNC) {
+    if ((x - f.x) ** 2 + (y - 415) ** 2 <= 26 ** 2) { f.act(); return; }
+  }
+}, { passive: false });
+
+window.addEventListener("keydown", e => {
+  if (e.key === " ") { e.preventDefault(); Sound.init(); Sound.resume(); game.over ? restart(game.mode) : togglePause(); return; }
+  if (e.key === "m" || e.key === "M") { toggleSound(); return; }
+  const dirMap = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down" };
+  if (dirMap[e.key]) { e.preventDefault(); Sound.init(); Sound.resume(); game.movePlank(dirMap[e.key]); draw(); return; }
+  if (DIRECT[e.key]) { e.preventDefault(); pressPlank(DIRECT[e.key]); return; }
+});
+
+document.getElementById("snd").addEventListener("click", toggleSound);
+
+/* ─── 主迴圈（45ms / tick） ─────────────────────────────────────────── */
+let acc = 0, last = performance.now();
+function loop(now) {
+  const dt = Math.min(now - last, 400);
+  last = now;
+  acc += dt;
+  let guard = 0;
+  while (acc >= FRAME_MS && guard < 6) {
+    acc -= FRAME_MS; guard++;
+    const ev = game.step();
+    if (game.score > hi) { hi = game.score; localStorage.setItem("manhole_hi", String(hi)); }
+    if (ev.over) Sound.play(5);
+    else if (ev.missed) Sound.play(3);
+    else if (ev.levelUp) Sound.play(4);
+    else if (ev.scored) Sound.play(2);
+    else if (ev.step) Sound.play(1);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener("resize", () => { resize(); draw(); });
+window.addEventListener("orientationchange", () => setTimeout(() => { resize(); draw(); }, 120));
+
+resize();
+game.reset("A");
+requestAnimationFrame(t => { last = t; loop(t); });
+</script>
+</body>
+</html>
